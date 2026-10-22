@@ -14,9 +14,22 @@ if len(sys.argv) < 2:
     # 非正常退出
     # sys.exit(1)
     sys.exit(1)
-file_path = sys.argv[1]
-document = load_document(file_path)
+# 异常处理
+try:
+    file_path = sys.argv[1]
+    document = load_document(file_path)
+except FileNotFoundError:
+    print(f"错误：找不到文件{file_path}，请检查路径是否正确。")
+    sys.exit(1)
+except ValueError as e:
+    print(f"错误：{e}")
+    sys.exit(1)
 
+# 文件为空的情况
+if not document.strip():
+    print("错误：文件内容是空的，请换一个有内容的文件。")
+    sys.exit(1)
+    
 messages = [
     {'role':'system','content':f'''你是一个专
     业的旅行助手，只能根据下面提供的资料回答，资料里没有就直接说”资料里没有。“
