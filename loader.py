@@ -1,7 +1,7 @@
 import pdfplumber
 
 
-# 把loader里面的函数改写成一个类
+# 把读取逻辑封装成类
 
 class DocumentLoader:
     """文档读取器：根据文件类型读取内容"""
@@ -16,7 +16,7 @@ class DocumentLoader:
             raise ValueError(f"不支持文件类型：{path}")
         
     def _load_pdf(self,path):
-        """读取 PDF 文件，把每一页文字拼接起来"""
+        """内部方法：读 PDF (前面下划线表示"内部用")"""
         text = ""
         with pdfplumber.open(path) as pdf: 
             for page in pdf.pages:
