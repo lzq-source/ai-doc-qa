@@ -1,28 +1,34 @@
 import pdfplumber
 
 
-def read_txt(path):
-    """读取 txt 文件"""
-    with open(path,'r',encoding='utf-8') as f:
-        return f.read()
+# 把loader里面的函数改写成一个类
 
-def read_pdf(path):
-    """读取 PDF 文件，把每一页文字拼接起来"""
-    text = ""
-    with pdfplumber.open(path) as pdf: 
-        for page in pdf.pages:
-            page_text = page.extract_text() # 防止某页是空的
-            if page:
-                text += page_text + '\n'
-    return text
+class DocumentLoader:
+    """文档读取器：根据文件类型读取内容"""
 
+    def load(self,path):
+        """对外的主方法：传入路径，返回文字"""
+        if path.endswith('.pdf'):
+            return self._load_pdf(path)
+        if path.endswith('.txt'):
+            return self._load_txt(path)
+        else:
+            raise ValueError(f"不支持文件类型：{path}")
+        
+    def _load_pdf(self,path):
+        """读取 PDF 文件，把每一页文字拼接起来"""
+        text = ""
+        with pdfplumber.open(path) as pdf: 
+            for page in pdf.pages:
+                page_text = page.extract_text() # 防止某页是空的
+                if page_text:
+                    text += page_text + '\n'
+        return text
+    
+    def _load_txt(self,path):
+            """内部方法：读取 txt """
+            with open(path,'r',encoding='utf-8') as f:
+                return f.read()
+    
 
-def load_document(path):
-    """根据扩展名，自动选择读取方式"""
-    # endswith()方法：检查一个字符串是否以指定的子串结尾
-    if path.endswith('.pdf'):
-        return read_pdf(path)
-    elif path.endswith('txt'):
-        return read_txt(path)
-    else:
-        raise ValueError(f"不支持文件类型：{path}(只支持 .txt 和 .pdf)")
+    

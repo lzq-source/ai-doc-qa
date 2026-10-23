@@ -2,7 +2,9 @@
 # 将doc_qa.py改成读PDF
 import ollama
 import sys
-from loader import load_document
+from loader import DocumentLoader
+
+loader = DocumentLoader()
 
 
 # 读取命令行里的文件路径
@@ -17,7 +19,7 @@ if len(sys.argv) < 2:
 # 异常处理
 try:
     file_path = sys.argv[1]
-    document = load_document(file_path)
+    document = loader.load(file_path)
 except FileNotFoundError:
     print(f"错误：找不到文件{file_path}，请检查路径是否正确。")
     sys.exit(1)
