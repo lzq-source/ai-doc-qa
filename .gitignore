@@ -30,3 +30,7 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# 练习 / 默写文件（不提交）
+review_splitter.py
+m_embedding.py

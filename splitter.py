@@ -17,6 +17,16 @@ def split_text(text,chunk_size=400,overlap=50):
 
 
 # 测试：读文档，用小参数切分以便看到多块和重叠
+
+"""
+- Python 运行文件时会设一个特殊变量 __name__;
+- 直接运行本文件:__name__ 等于 "__main__",里面测试会执行；
+- 被别的文件 import:__name__ 是模块名，测试代码不执行，只拿到函数。
+- 这样以后 import splitter 不会自动跑测试,模块更干净。
+
+"""
+
+
 if __name__ == "__main__":
     with open('test.txt','r',encoding='utf-8') as f:
         text = f.read()
