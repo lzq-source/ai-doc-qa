@@ -13,24 +13,29 @@ class VectorStore:
         self.collection = self.client.get_or_create_collection(name="documents")
 
 
-    def add_documents(self,chunks):
-        """把文本块存进去(自动算id)"""
+    def add_documents(self,chunks,metadatas=None):
+        """把文本块存进去(自动算id) metadatas记录每块来源"""
         ids = [f"chunk_{i}" for i in range(len(chunks))]
         embeddings = [get_embedding(chunk) for chunk in chunks]
         self.collection.add(
             documents=chunks,
             embeddings=embeddings,
-            ids=ids
+            ids=ids,
+            metadatas=metadatas
         )    
 
     def search(self,query,top_k=3):
-        """检索和问题最相关的几块"""
+        """检索和问题最相关的几块,同时返回文本块和来源"""
         query_embedding = get_embedding(query)
         results = self.collection.query(
             query_embeddings=[query_embedding],
-            n_results=top_k
+            n_results=top_k,
+            include=["documents","metadatas","distances"]
+
         )
-        return results["documents"][0]  # 取回文本块
+        chunks = results["documents"][0]
+        sources = [m["source"] for m in results["metadatas"][0]]
+        return chunks,sources  # 一次返回两个：文本 + 来源
 
 
 if __name__ == "__main__":

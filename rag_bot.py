@@ -6,24 +6,31 @@ from vector_store import VectorStore
 class RAGBot:
     """RAG问答: 先检索, 再基于检索内容回答"""
 
-    def __init__(self,file_paths):
+    def __init__(self,file_paths,chunk_size=400,overlap=50,top_k=3):
         self.model = "qwen2.5:3b"
         self.store = VectorStore()
+        self.chunk_size = chunk_size
+        self.overlap = overlap
+        self.top_k = top_k
 
         # 读取所有文档、切分、入库
         loader = DocumentLoader()
         all_chunks = []
+        all_metadatas = []
         for path in file_paths:
             text = loader.load(path)
+            chunks = split_text(text,chunk_size=self.chunk_size,overlap=self.overlap)
             # extend()将每个分块追加到all_chunks, 不会产生嵌套列表(拆开加进去)。
             # append()：整个塞进去
-            all_chunks.extend(split_text(text))
-        self.store.add_documents(all_chunks)
+            all_chunks.extend(chunks)
+            # 这份文件切出来的每一个块，source 都是这个文件的路径
+            all_metadatas.extend([{"source":path} for _ in chunks])
+        self.store.add_documents(all_chunks,all_metadatas)
 
 
     def ask(self,question):
         # 1.检索相关片段
-        context_chunks = self.store.search(question,top_k=3)
+        context_chunks ,sources = self.store.search(question,top_k=self.top_k)
         context = "\n\n".join(context_chunks) 
 
         # 2.只基于检索片段回答
@@ -36,7 +43,11 @@ class RAGBot:
         ] 
 
         response = ollama.chat(model=self.model,messages=messages)
-        return response["message"]["content"]
+        answer = response["message"]["content"]
+
+        # 来源去重（多个块可能来自同一个文件），保存
+        unique_sources = list(dict.fromkeys(sources))
+        return  answer + "\n来源：" + "、".join(unique_sources)
 
 
 
