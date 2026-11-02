@@ -29,7 +29,7 @@ class RAGBot:
 
 
     def ask(self,question):
-        # 1.检索相关片段
+        # 1.search 现在返回两个值：文本块 + 来源，要一起接
         context_chunks ,sources = self.store.search(question,top_k=self.top_k)
         context = "\n\n".join(context_chunks) 
 
