@@ -37,6 +37,12 @@ class VectorStore:
         sources = [m["source"] for m in results["metadatas"][0]]
         return chunks,sources  # 一次返回两个：文本 + 来源
 
+    def clear(self):
+        """清空集合里的所有块"""
+        existing = self.collection.get()
+        if existing["ids"]:
+            self.collection.delete(ids=existing["ids"])
+
 
 if __name__ == "__main__":
     # 1.读取文档、切分

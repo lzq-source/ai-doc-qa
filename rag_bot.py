@@ -25,6 +25,7 @@ class RAGBot:
             all_chunks.extend(chunks)
             # 这份文件切出来的每一个块，source 都是这个文件的路径
             all_metadatas.extend([{"source":path} for _ in chunks])
+        self.store.clear()
         self.store.add_documents(all_chunks,all_metadatas)
 
 
