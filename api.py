@@ -39,4 +39,4 @@ async def upload(file:UploadFile = File(...)):
     save_path = f"docs/{file.filename}"
     with open(save_path,'wb') as f:
       f.write(await file.read())
-    return {"messagae":f"已收到文件；{file.filename}","path":save_path}
+    return {"message":f"已收到文件；{file.filename}","path":save_path}
