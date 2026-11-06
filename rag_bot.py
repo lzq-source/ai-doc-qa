@@ -48,8 +48,33 @@ class RAGBot:
 
         # 来源去重（多个块可能来自同一个文件），保存
         unique_sources = list(dict.fromkeys(sources))
-        return  answer + "\n来源：" + "、".join(unique_sources)
+        return  answer + "\n来源: " + "、".join(unique_sources)
 
+    def ask_stream(self,question):
+        # 1.检索 + 拼context(和 ask 完全一样)
+        context_chunks ,sources = self.store.search(question,top_k=self.top_k,)
+        context = "\n\n".join(context_chunks)
+        
+        # 2. messages(和 ask 完全一样 )   
+        messages = [
+                    {"role":"system","content":"你只能根据下面的参考资料回答, 资料里面没有就说: 资料里没有, 不要编造。"
+                    },
+                    {
+                        "role":"user","content":f"参考资料\n{context}\n\n问题: {question}"
+                    }
+                ]
+
+        # 3. 关键区别：stream=True，逐块 yield
+        stream = ollama.chat(model=self.model,messages=messages,stream=True)
+        for chunk in stream:
+            # 提取文本片段
+            piece = chunk["message"]["content"]
+            yield piece
+
+        # 4.答案流完，最后把来源也吐回去(sources 检索时就知道了)
+        unique_sources = list(dict.fromkeys(sources))
+        # 逐步产出文本
+        yield "\n来源: " + "、".join(unique_sources) 
 
 
 # 临时测试

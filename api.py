@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel 
 from rag_bot import RAGBot
 from fastapi import UploadFile,File
+from fastapi.responses import StreamingResponse
 
 # UploadFile 是FastAPI专门用于处理上传文件类型，它封装了文件元数据(如文件名、内容类型) 和异步读取方法
 # File是一个依赖项，用于告诉FastAPI该参数应该从请求的multipart/form-data(带文件的表单) 表单中获取文件数据
@@ -36,6 +37,15 @@ def ask(req:QuestionRequest):
     answer = bot.ask(req.question)
     # 这里后面接你的 RAG 逻辑
     return {"question":req.question,"answer":answer}
+
+@app.post("/ask_stream")
+def ask_stream(req:QuestionRequest):
+    # 生成器：把 RAGBot 吐的每一块。再往外吐
+    def generate():
+        for piece in bot.ask_stream(req.question):
+            yield piece
+        # 用StreamingResponse 包装，media_type 告诉浏览器这是纯文本
+    return StreamingResponse(generate(),media_type="text/plain")
 
 # 装饰器，注册一个post请求路由/upload。客户端需要向这个地址发送post请求并携带文件。
 @app.post("/upload")

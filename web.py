@@ -25,13 +25,20 @@ question = st.chat_input("请输入问题")
 if question:
     # 1. 先把用户的问题存进历史
     st.session_state.history.append({"role":"user","content":question})
-    # 2. 发给后端 /ask (问答用 json=)
-    resp = req.post("http://127.0.0.1:8000/ask",json={"question":question})
+    # 2. 发到流式端点，request 加stream=True
+    resp = req.post("http://127.0.0.1:8000/ask_stream",json={"question":question},stream=True)
 
-    answer = resp.json()["answer"]
-    # 3. 把答案存进历史
+    # 3.生成器：把收到的bytes逐块解码成文字
+    def read_stream():
+        for chunk in resp.iter_content(chunk_size=None):
+            if chunk:
+                yield chunk.decode("utf-8")
+
+    # 4.在助手气泡里逐块显示，write_stream 返回完整文本
+    with st.chat_message("assistant"):
+        answer = st.write_stream(read_stream())
+
+    # 5.把完整答案存进历史，再刷新
     st.session_state.history.append({"role":"assistant","content":answer})
-    # 4. 重新运行，让界面刷新、显示新消息
     st.rerun()
-
 
