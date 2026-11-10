@@ -4,10 +4,11 @@ from pydantic import BaseModel
 from rag_bot import RAGBot
 from fastapi import UploadFile,File
 from fastapi.responses import StreamingResponse
-
+import db
 # UploadFile 是FastAPI专门用于处理上传文件类型，它封装了文件元数据(如文件名、内容类型) 和异步读取方法
 # File是一个依赖项，用于告诉FastAPI该参数应该从请求的multipart/form-data(带文件的表单) 表单中获取文件数据
 
+db.init_db()
 
 app = FastAPI(title="AI 文档问答 API")
 
@@ -35,6 +36,7 @@ def home():
 @app.post("/ask")
 def ask(req:QuestionRequest):
     answer = bot.ask(req.question)
+    db.save_record(req.question,answer)
     # 这里后面接你的 RAG 逻辑
     return {"question":req.question,"answer":answer}
 
@@ -42,8 +44,12 @@ def ask(req:QuestionRequest):
 def ask_stream(req:QuestionRequest):
     # 生成器：把 RAGBot 吐的每一块。再往外吐
     def generate():
+        full_answer = []        # 准备一个列表，把每一块攒起来
         for piece in bot.ask_stream(req.question):
-            yield piece
+            full_answer.append(piece)
+            yield piece        # 一边照常往外吐，打字机效果不受影响
+        # 流完把攒好的完整答案拼接起来，存一条
+        db.save_record(req.question,"".join(full_answer))
         # 用StreamingResponse 包装，media_type 告诉浏览器这是纯文本
     return StreamingResponse(generate(),media_type="text/plain")
 
