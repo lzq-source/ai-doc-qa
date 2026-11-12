@@ -1,9 +1,11 @@
+import os
 import pymysql
 
 # 连接参数（password 改成你自己的 MySQL 密码）
 
 DB_CONFIG = {
-    "host":"localhost",
+    # os.getenv("DB_HOST","localhost")：先去读取环境变量DB_HOST，如果没有这个变量就用默认值localhost
+    "host":os.getenv("DB_HOST","localhost"),  
     "port":3306,
     "user":"root",
     "password":"207293",

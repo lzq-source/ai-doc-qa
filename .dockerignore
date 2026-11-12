@@ -1,0 +1,7 @@
+venv/
+chroma_db/
+.git/
+__pycache__/
+*.pyc
+*.md
+*.mp4

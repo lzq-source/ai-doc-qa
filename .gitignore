@@ -34,3 +34,6 @@ Thumbs.db
 # 练习 / 默写文件（不提交）
 review_splitter.py
 m_embedding.py
+
+# 离线 wheels（本地构建辅助，不提交）
+wheels/
