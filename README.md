@@ -1,63 +1,118 @@
-# AI文档问答(ai-doc-qa)
+# 基于 RAG 的个人知识库问答系统（ai-doc-qa）
 
-一个基于本地大模型的命令行文档问答工具：给它一份或者多份文档(txt/pdf)，他只基于文档内容回答，文档里面没有的会老实说“资料里没有”，不会瞎编。
+一个基于本地大模型的文档问答 Web 应用：上传 txt/pdf 文档，用自然语言提问，系统先从向量库中检索与问题相关的文档片段、再据此回答，并标注答案来源；文档里没有的内容会老实说"资料里没有"，不瞎编。对话历史存入 MySQL，支持流式输出，整个应用可用 Docker 一键启动。
 
-## 功能
+## 在线演示
 
-- 支持 txt 和 PDF 文档
-- 支持多个文档合并问答
-- 多轮追问，能记住上下文
-- 本地运行，数据不出本机，隐私安全
+- 暂未部署公网地址（待上线后补充）。
+- 本地运行后访问前端：http://localhost:8501 ，接口文档：http://localhost:8000/docs
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    A[文档 txt/pdf] --> B[文本切块]
+    B --> C[Embedding 向量化]
+    C --> D[(ChromaDB 向量库)]
+    E[用户问题] --> F[问题向量化]
+    F --> G[相似度检索 top_k]
+    D --> G
+    G --> H[拼入提示词]
+    H --> I[Ollama Qwen2.5]
+    I --> J[答案+来源]
+    J --> K[FastAPI 后端]
+    K --> L[Streamlit 前端]
+    K --> M[(MySQL 对话历史)]
+```
 
 ## 技术栈
 
-- Python 3
-- Ollama + Qwen2.5(本地大模型)
-- pdfplumber (PDF解析)
+- 大模型：Ollama + Qwen2.5:3b（本地部署，数据不出本机）
+- Embedding：Ollama + nomic-embed-text（768 维）
+- 向量库：ChromaDB
+- 后端：FastAPI + Uvicorn
+- 前端：Streamlit
+- 数据库：MySQL（存对话历史）
+- 文档解析：pdfplumber
+- 部署：Docker
 
-## 如何运行
+## 核心功能
 
-1.安装并启动 Ollama，下载模型：
+- 文档上传与解析（txt/pdf），上传后自动重建知识库
+- 文本切块、向量化入库
+- 相似度检索（top_k=5，支持跨文档召回）
+- 基于检索内容问答，带来源标注，无依据时拒答
+- 流式输出（打字机效果），对话历史落 MySQL、重启不丢
 
-```
-
-ollama pull qwen2.5:3b
-```
-
-2.激活虚拟环境：
-
-```
-
-venv\Scripts\activate
-```
-3.单个文档
-
-```
-
-python doc_qa.py docs/test.pdf
-```
-4.多个文档
-
-```
-
-python doc_qa.py docs/test.pdf docs/note.txt
-```
-
-5.输入问题开始对话，输入`quit`退出。
-
-## 项目结构
+## 项目结构（主线文件）
 
 | 文件 | 作用 |
-|---|---|
-| `doc_qa.py` | 主程序入口：参数检查、读取文档、启动问答循环 |
-| `loader.py` | `DocumentLoader` 类：根据扩展名读取 txt/pdf |
-| `bot.py` | `DocQABot` 类：管理对话历史、调用模型 |
-| `chat.py` | 最简单的多轮循环对话脚本（入门练习） |
-| `docs/` | 测试文档目录（test.pdf、note.txt） |
-| `test.txt` | 张三旅行资料（文本测试用例）|
-| `empty.txt` | 空文件测试用例 |
-| `_make_pdf.py` | 生成测试 PDF 的工具脚本 |
+| --- | --- |
+| `api.py` | FastAPI 后端入口：`/ask`、`/ask_stream`、`/upload` 路由，启动时建表 |
+| `web.py` | Streamlit 前端：上传文档、流式对话界面 |
+| `rag_bot.py` | RAG 核心：检索 + 拼提示词 + 调模型，含普通与流式两种问答 |
+| `vector_store.py` | 向量库封装：ChromaDB 的增、查、清空 |
+| `embedding.py` | 调用 nomic-embed-text 把文本转向量 |
+| `loader.py` | 文档加载：按扩展名读取 txt/pdf |
+| `splitter.py` | 文本切块（chunk_size + overlap） |
+| `db.py` | MySQL 操作：建表、保存问答记录，地址走环境变量 |
+| `Dockerfile` | 镜像构建脚本（离线版） |
+| `requirements.txt` | 依赖清单（固定版本） |
+
+> 仓库中另有 `chat.py`、`doc_qa.py`、`test.py` 等早期练习脚本，是学习过程中的"抄改默"产物，不属于当前应用主线。
+
+## 快速开始
+
+### 本地运行
+
+1. 安装 Ollama 后，拉取对话模型和嵌入模型：
+```
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+```
+
+2. 创建并激活虚拟环境，安装依赖：
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+3. 启动后端（端口 8000）：
+```
+python -m uvicorn api:app --reload
+```
+
+4. 另开一个终端，启动前端（端口 8501）：
+```
+python -m streamlit run web.py
+```
+
+5. 浏览器打开 http://localhost:8501 即可使用。
+
+### Docker 一键启动
+
+本仓库 Dockerfile 为**离线版**，构建前需要先在主机准备好 Linux 版依赖 wheels（wheels 不提交进 git）：
+```
+python -m pip download -r requirements.txt -d wheels --only-binary=:all: --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --python-version 312 --implementation cp -i https://pypi.tuna.tsinghua.edu.cn/simple
+python -m pip download uvloop -d wheels --only-binary=:all: --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --python-version 312 --implementation cp -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+然后构建并运行：
+```
+docker build -t ai-doc-qa .
+docker run --name doc-qa -p 8000:8000 -e DB_HOST=host.docker.internal -e OLLAMA_HOST=http://host.docker.internal:11434 ai-doc-qa
+```
+
+容器通过 `host.docker.internal` 连接宿主机上的 MySQL 和 Ollama，运行前请确保这两个服务已启动、且 Ollama 已设置允许外部访问（`OLLAMA_HOST=0.0.0.0`）。
+
+## 项目亮点与踩坑
+
+- **离线 Docker 架构**：本机 WSL/容器虚拟网络又慢又容易损坏大文件（实测容器内 pip 约 41 kB/s、大文件哈希校验失败），改为在主机用快网络下好 wheels、COPY 进容器本地安装，依赖安装从约 24 分钟降到约 23 秒，且构建全程不联网、可复现。
+- **环境变量配置**：数据库和 Ollama 地址用 `os.getenv` 读取，同一份代码在本机（默认 localhost）和容器（运行时传入）都能跑，不用维护两套代码。
+- **检索与来源**：每次启动从 docs 重新扫描、重建向量库（先 clear 再写入），不依赖持久化数据；答案附去重后的来源文件，可溯源。
+- **流式输出**：`/ask_stream` 边生成边返回、同时把完整答案攒起来落库，兼顾打字机体验和历史记录。
 
 ## 效果截图
 
-![多文档问答效果](images/qa-demo.png)
+![Web 版问答效果](images/qa-demo.png)
