@@ -1,6 +1,6 @@
 # 基于 RAG 的个人知识库问答系统（ai-doc-qa）
 
-一个基于本地大模型的文档问答 Web 应用：上传 txt/pdf 文档，用自然语言提问，系统先从向量库中检索与问题相关的文档片段、再据此回答，并标注答案来源；文档里没有的内容会老实说"资料里没有"，不瞎编。对话历史存入 MySQL，支持流式输出，整个应用可用 Docker 一键启动。
+一个基于本地大模型的文档问答 Web 应用：上传 txt/pdf/md 文档，用自然语言提问，系统先从向量库中检索与问题相关的文档片段、再据此回答，并标注答案来源；文档里没有的内容会老实说"资料里没有"，不瞎编。对话历史存入 MySQL，支持流式输出，整个应用可用 Docker 一键启动。
 
 ## 在线演示
 
@@ -11,7 +11,7 @@
 
 ```mermaid
 flowchart LR
-    A[文档 txt/pdf] --> B[文本切块]
+    A[文档 txt/pdf/md] --> B[文本切块]
     B --> C[Embedding 向量化]
     C --> D[(ChromaDB 向量库)]
     E[用户问题] --> F[问题向量化]
@@ -38,7 +38,7 @@ flowchart LR
 
 ## 核心功能
 
-- 文档上传与解析（txt/pdf），上传后自动重建知识库
+- 文档上传与解析（txt/pdf/md），上传后自动重建知识库
 - 文本切块、向量化入库
 - 相似度检索（top_k=5，支持跨文档召回）
 - 基于检索内容问答，带来源标注，无依据时拒答
@@ -53,13 +53,14 @@ flowchart LR
 | `rag_bot.py` | RAG 核心：检索 + 拼提示词 + 调模型，含普通与流式两种问答 |
 | `vector_store.py` | 向量库封装：ChromaDB 的增、查、清空 |
 | `embedding.py` | 调用 nomic-embed-text 把文本转向量 |
-| `loader.py` | 文档加载：按扩展名读取 txt/pdf |
+| `loader.py` | 文档加载：按扩展名读取 txt/pdf/md |
 | `splitter.py` | 文本切块（chunk_size + overlap） |
+| `ollama_client.py` | Ollama 客户端封装：地址走 `OLLAMA_BASE_URL` 环境变量 |
 | `db.py` | MySQL 操作：建表、保存问答记录，地址走环境变量 |
+| `test_latency.py` | 延迟压测脚本：20 个不重复问题跑完整流，统计首 token 延迟 |
+| `check_db.py` | MySQL 落库记录检查工具（排查流式接口问题时用） |
 | `Dockerfile` | 镜像构建脚本（离线版） |
 | `requirements.txt` | 依赖清单（固定版本） |
-
-> 仓库中另有 `chat.py`、`doc_qa.py`、`test.py` 等早期练习脚本，是学习过程中的"抄改默"产物，不属于当前应用主线。
 
 ## 快速开始
 
