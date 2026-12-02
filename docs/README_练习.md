@@ -1,0 +1,117 @@
+# 基于 RAG 的个人知识库问答系统（ai-doc-qa）
+
+ 基于本地大模型的文档问答 Web 应用，上传文件 txt/pdf 文档，用自然语言进行提问，系统先去向量库检索最相关的片段，模型据此回答，并标注答案的来源，文件里面没有的内容，模型会老实说"资料里面没有"，不瞎编。对话历史存入 MySQL ，支持流式输出，整个应用可以用Docker 一键启动。
+
+## 在线演示
+ - 暂未部署公网地址（待上线后补充）
+ - 本地运行后访问前端：http://localhost:8501 ，接口地址：http://localhost:8000/docs
+
+## 系统架构
+<!-- mermaid:基于文本的表格绘图工具，画流程图时可以用 -->
+<!-- flowchart:这是一个流程图，LR：方向是从左到右-->>
+
+ ```mermaid
+ flowchart RL
+    A[文档 txt/pdf] --> B[文本切块]
+    B --> C[Embedding  向量化]
+    C --> D[(ChrombaDB 向量库)]
+    E[用户问题] --> F[问题向量化]
+    F --> G[相似度检索 top_k]
+    D --> G
+    G --> H[拼入提示词]
+    H --> I[Ollama Qwen2.5]
+    I --> J[答案+来源]
+    J --> K[FastAPI 后端]
+    K --> L[Streamlit 前端]
+    L --> M[MySQL 对话历史]
+```
+
+## 技术栈
+
+- 大模型：Ollama + Qwen2.5:3b（本地部署，数据不出本机）
+- Embedding：Ollama + nomic-embed-text（768维）
+- 向量库：ChromaDB
+- 后端：FastAPI + Uvicorn
+- 前端：Streamlit
+- 数据库：MySQL (存对话历史)
+- 文档解析：pdfplumber
+- 部署：Docker
+
+## 核心功能
+
+- 文档上传与解析（txt/pdf），上传后自动建库
+- 文档切块，向量化入库
+- 相似度检索（top_k=5,支持跨文档召回）
+- 基于检索内容回答，带来源，无根据时拒答
+- 流式输出（打字机效果），对话历史落MySQL，重启不丢
+
+## 项目结构（主线文件）
+| 文件 | 作用 |
+| --- | --- |
+| `api.py`| FastAPI 后端入口：`/ask`、`/ask_stream`、`/upload` 路由，启动时建表 |
+| `web.py` | Streamlit 前端：上传文档、流式对话界面 |
+| `rag_bot.py`| RAG 核心：检索 + 拼提示词 + 调模型，含普通与流式两种问答 |
+| `vector_store.py` | 向量库封装：chromaDB 的增、查、清空 |
+| `embedding.py` | 调用 nomic-embed-text 把文本转成向量 |
+| `loader.py` | 文档加载，根据扩展名读取 txt/pdf |
+| `splitter.py` | 文本切块（chunk_size + overlap） |
+| `db.py` | MySQL 操作：建表、保存问答记录，地址走环境变量 |
+| `Dockerfile` | 镜像构建脚本（离线版） |
+| `requirements,txt`| 依赖清单（固定版本） |
+
+## 快速开始
+
+### 本地运行
+
+1. 安装Ollama 后，拉取对话模型和嵌入模型：
+```
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+```
+
+2. 创建并激活虚拟环境，安装依赖
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+3. 启动后端（端口 8000）：
+```
+python -m uvicorn api:app --reload
+```
+
+4. 另开一个终端，启动前端
+```
+python -m streamlit run web.py
+```
+
+5. 浏览器打开 http://localhost:8501 即可使用
+
+### Docker 一键启动
+
+本仓库 Dockerfile 为 ***离线版***，构建前需要现在主机准备好 Linux 版依赖 wheels（wheels 不提交进git）:
+```
+python -m pip download -r requirements.txt -d wheels -- only-binary=:all --platform manylinux2014_x86_64 -- platform manylinux2014_x86_64 --python-version 312
+-- implementation cp -i https://pypi.tuna.tsinghua.edu.cn/simple
+python -m pip download uvloop -d wheels --only-binary=:all --platform manylinux2014_x86_64 -- platform manylinux2014_x86_64 --python-version 312 --implementation cp -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+然后构建并运行
+```
+docker build -t ai-doc-qa .
+docker run --name doc-qa -p 8000:8000 -e DB_HOST=host.
+docker.internal -e OLLAMA_HOST=http://host.docker.internal:11434 ai-doc-qa
+```
+
+容器通过 `host.docker.internal` 连接宿主机上的MySQL 和 Ollama，运行前请确保这两个服务器已启动、且Ollama 已设置允许外部访问（`OLLAMA_HOST=0.0.0.0`）
+
+## 项目亮点与踩坑
+
+- **离线 Docker 架构**：本机 WSL/容器虚拟网络又慢又容易损坏大文件（实测容器内 pip 约 41kb/s、大文件哈希校验失败），改为在主机用快网络下载好 wheels、COPY 进容器本地安装，依赖从约24分钟降低到约 23 秒，且构建全程不联网、可复现。
+- **环境变量配置**：数据库和Ollama 地址用 `os.getenv`读取，同一份代码在本机（默认 localhost）和容器（运行时传入）都能跑，不用维护两套代码
+- **检索与来源**：每次启动从docs重新扫描、重新建库（先clear 再写入），不依赖持久化数据；答案附去后重后的来源文件。可溯源。
+- **流式输出**：`/ask_stream` 边生成边返回、同时把完整答案攒起来落库，兼顾打字机体验和历史记录。
+
+## 效果截图
+![Web 版问答效果](images/qa-demo.png)

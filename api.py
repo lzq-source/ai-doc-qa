@@ -14,10 +14,10 @@ app = FastAPI(title="AI 文档问答 API")
 
 # 扫描函数，把启动的bot改成动态加载
 def list_docs():
-    """扫描 docs 目录,返回所有txt/pdf 的路径"""
+    """扫描 docs 目录,返回所有txt/pdf/md 的路径"""
     paths = []
     for name in os.listdir("docs"):
-        if name.endswith(".txt") or name.endswith(".pdf"):
+        if name.endswith(".txt") or name.endswith(".pdf") or name.endswith('.md'):
             paths.append(f"docs/{name}")
     return paths
 
@@ -45,11 +45,15 @@ def ask_stream(req:QuestionRequest):
     # 生成器：把 RAGBot 吐的每一块。再往外吐
     def generate():
         full_answer = []        # 准备一个列表，把每一块攒起来
-        for piece in bot.ask_stream(req.question):
-            full_answer.append(piece)
-            yield piece        # 一边照常往外吐，打字机效果不受影响
-        # 流完把攒好的完整答案拼接起来，存一条
-        db.save_record(req.question,"".join(full_answer))
+        try:
+            for piece in bot.ask_stream(req.question):
+                full_answer.append(piece)
+                yield piece        # 一边照常往外吐，打字机效果不受影响
+            # 流完把攒好的完整答案拼接起来，存一条
+            db.save_record(req.question,"".join(full_answer))
+        except Exception as e:
+            # 流式响应一旦开始，状态码已经发出无法改，只能把错误作为内容吐给前端
+            yield f"\n（生成出错：{e}，请重试）"
         # 用StreamingResponse 包装，media_type 告诉浏览器这是纯文本
     return StreamingResponse(generate(),media_type="text/plain")
 

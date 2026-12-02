@@ -8,7 +8,7 @@ DB_CONFIG = {
     "host":os.getenv("DB_HOST","localhost"),  
     "port":3306,
     "user":"root",
-    "password":"207293",
+    "password": os.getenv("DB_PASSWORD", ""),
     "database":"doc_qa",
     "charset":"utf8mb4",
 }

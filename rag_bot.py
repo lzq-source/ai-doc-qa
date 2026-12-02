@@ -1,4 +1,4 @@
-import ollama
+from ollama_client import client
 from loader import DocumentLoader
 from splitter import split_text
 from vector_store import VectorStore
@@ -43,7 +43,7 @@ class RAGBot:
             }
         ] 
 
-        response = ollama.chat(model=self.model,messages=messages)
+        response = client.chat(model=self.model,messages=messages)
         answer = response["message"]["content"]
 
         # 来源去重（多个块可能来自同一个文件），保存
@@ -65,7 +65,7 @@ class RAGBot:
                 ]
 
         # 3. 关键区别：stream=True，逐块 yield
-        stream = ollama.chat(model=self.model,messages=messages,stream=True)
+        stream = client.chat(model=self.model,messages=messages,stream=True)
         for chunk in stream:
             # 提取文本片段
             piece = chunk["message"]["content"]

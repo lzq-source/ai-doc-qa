@@ -10,7 +10,7 @@ class DocumentLoader:
         """对外的主方法：传入路径，返回文字"""
         if path.endswith('.pdf'):
             return self._load_pdf(path)
-        if path.endswith('.txt'):
+        if path.endswith('.txt') or path.endswith('.md'):
             return self._load_txt(path)
         else:
             raise ValueError(f"不支持文件类型：{path}")

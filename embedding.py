@@ -1,4 +1,4 @@
-import ollama
+from ollama_client import client
 
 def get_embedding(text):
     """把一段文字转成向量"""
@@ -6,7 +6,7 @@ def get_embedding(text):
     # 调用嵌入模型接口
     # model='nomic-embed-text 指定使用嵌入模型
     # nomic-embed-text 是一个轻量级的文本嵌入模型，能将文本转为 768 维的向量。
-    response = ollama.embeddings(model='nomic-embed-text',prompt=text)
+    response = client.embeddings(model='nomic-embed-text',prompt=text)
 
     # 返回一个字典包含embedding键
     return response['embedding']
